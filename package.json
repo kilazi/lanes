@@ -1,17 +1,39 @@
 {
   "name": "lanes",
   "productName": "Lanes",
-  "version": "0.1.0",
-  "description": "One page for all your Claude Code, Codex and Gemini CLI sessions: see them, start new ones, answer and steer them from the browser or the desktop app.",
+  "version": "0.2.0",
+  "description": "One page to rule them all: every Claude Code, Codex and Gemini CLI session on one page. See them, start new ones, answer and steer them, from the browser or the desktop app.",
   "license": "MIT",
   "author": "kilazi",
   "homepage": "https://github.com/kilazi/lanes",
-  "repository": { "type": "git", "url": "https://github.com/kilazi/lanes.git" },
-  "keywords": ["claude-code", "codex", "gemini-cli", "coding-agents", "tmux", "dashboard", "electron"],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/kilazi/lanes.git"
+  },
+  "keywords": [
+    "claude-code",
+    "codex",
+    "gemini-cli",
+    "coding-agents",
+    "tmux",
+    "dashboard",
+    "electron"
+  ],
   "main": "desktop/main.js",
-  "bin": { "lanes": "bin/lanes.js" },
-  "files": ["bin", "src", "web", "desktop", "LICENSE", "README.md"],
-  "engines": { "node": ">=18" },
+  "bin": {
+    "lanes": "bin/lanes.js"
+  },
+  "files": [
+    "bin",
+    "src",
+    "web",
+    "desktop",
+    "LICENSE",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
   "scripts": {
     "start": "node bin/lanes.js serve --open",
     "test": "node --test test/lanes.test.js",
@@ -26,12 +48,57 @@
   "build": {
     "appId": "com.github.kilazi.lanes",
     "productName": "Lanes",
-    "files": ["bin/**", "src/**", "web/**", "desktop/**", "package.json", "LICENSE"],
-    "directories": { "output": "dist", "buildResources": "desktop/build" },
-    "mac": { "target": [{ "target": "dmg", "arch": ["arm64", "x64"] }], "category": "public.app-category.developer-tools", "icon": "desktop/build/icon.png", "identity": null },
-    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }], "icon": "desktop/build/icon.png" },
-    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true },
-    "linux": { "target": ["AppImage"], "category": "Development", "icon": "desktop/build/icon.png" },
+    "files": [
+      "bin/**",
+      "src/**",
+      "web/**",
+      "desktop/**",
+      "package.json",
+      "LICENSE"
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "desktop/build"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "category": "public.app-category.developer-tools",
+      "icon": "desktop/build/icon.png",
+      "identity": null,
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "Lanes records voice ideas when you press Record."
+      }
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "desktop/build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "category": "Development",
+      "icon": "desktop/build/icon.png"
+    },
     "artifactName": "Lanes-${version}-${os}-${arch}.${ext}"
   }
 }

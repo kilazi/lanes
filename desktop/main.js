@@ -1,6 +1,6 @@
 'use strict';
 // Desktop app: runs the same server in-process on 127.0.0.1 and shows it in a window.
-const { app, BrowserWindow, shell, Menu } = require('electron');
+const { app, BrowserWindow, shell, Menu, session } = require('electron');
 const path = require('path');
 const { execFileSync } = require('child_process');
 
@@ -25,13 +25,16 @@ async function boot() {
   const server = require('../src/server').create({ host: '127.0.0.1', password: '' });
   const port = await server.listen(Number(process.env.LANES_PORT || 0));
   url = 'http://127.0.0.1:' + port + '/';
+  // The microphone is only for voice ideas on our own page.
+  session.defaultSession.setPermissionRequestHandler((wc, perm, cb) => cb(perm === 'media' && wc.getURL().startsWith(url)));
+  app.setAboutPanelOptions({ applicationName: 'Lanes', applicationVersion: app.getVersion(), credits: 'One page to rule them all.\nhttps://github.com/kilazi/lanes', copyright: 'MIT License' });
   createWindow();
 }
 
 function createWindow() {
   win = new BrowserWindow({
     width: 1280, height: 860, minWidth: 380, minHeight: 500,
-    title: 'Lanes', backgroundColor: '#0e0f12', autoHideMenuBar: true,
+    title: 'Lanes: one page to rule them all', backgroundColor: '#0e0f12', autoHideMenuBar: true,
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
   win.loadURL(url);

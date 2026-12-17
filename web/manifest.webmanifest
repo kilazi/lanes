@@ -1,0 +1,2 @@
+{"name":"Lanes","short_name":"Lanes","start_url":"/","display":"standalone","background_color":"#f6f7f9","theme_color":"#1f4f8f",
+"icons":[{"src":"icons/lanes-180.png","sizes":"180x180","type":"image/png"},{"src":"icons/lanes-512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"},{"src":"icons/lanes.svg","sizes":"any","type":"image/svg+xml"}]}

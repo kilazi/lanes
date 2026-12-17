@@ -154,3 +154,21 @@ test('password mode requires sign-in', async () => {
   locked.server.close();
   assert.throws(() => create({ host: '0.0.0.0', password: '' }), /without a password/);
 });
+
+test('ideas: add with a file, list, start a brainstorm session, archive', async () => {
+  const add = await req('POST', '/api/ideas', { text: 'Make the export faster', files: [{ name: 'note.txt', type: 'text/plain', data: Buffer.from('hello').toString('base64') }] });
+  assert.equal(add.status, 200, add.text);
+  const id = add.json.id;
+  const f = await req('GET', '/api/files/' + id + '/note.txt');
+  assert.equal(f.text, 'hello');
+  assert.equal((await req('GET', '/api/files/' + id + '/..%2Fideas.json')).status, 404);
+  const start = await req('POST', '/api/ideas/start', { id, mode: 'brainstorm', agent: 'claude', sessionMode: 'headless', cwd: work });
+  assert.equal(start.status, 200, start.text);
+  const s = await until(async () => { const x = (await req('GET', '/api/session?id=' + encodeURIComponent(start.json.id))).json; return x && x.state === 'idle' && x; });
+  assert.match(s.log[0].text, /^Brainstorm this idea/);
+  assert.match(s.log[0].text, /note\.txt/);
+  const list = (await req('GET', '/api/ideas')).json.ideas;
+  assert.equal(list.find((x) => x.id === id).sessions.length, 1);
+  await req('POST', '/api/ideas/archive', { id, archived: true });
+  assert.equal((await req('GET', '/api/ideas')).json.ideas.find((x) => x.id === id).archived, true);
+});

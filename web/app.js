@@ -2,7 +2,7 @@
 (() => {
   const $ = (s) => document.querySelector(s);
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-  const S = { state: null, agent: '', machine: '', q: '', showIdle: true, open: null, detail: null, cards: new Map(), pending: null };
+  const S = { state: null, tab: 'active', ideas: [], showArch: false, files: [], agent: '', machine: '', q: '', open: null, detail: null, cards: new Map(), pending: null };
   const KEYS = [['Enter', 'Enter'], ['Esc', 'Escape'], ['Up', 'Up'], ['Down', 'Down'], ['Tab', 'Tab'], ['Shift+Tab', 'BTab'], ['1', '1'], ['2', '2'], ['3', '3'], ['y', 'y'], ['n', 'n'], ['Ctrl+C', 'C-c']];
 
   async function api(path, data) {
@@ -36,10 +36,13 @@
   });
 
   // ---------- list ----------
+  // Active: working, or touched in the last 2 hours. Everything else is Old. A session is never in both.
+  const isActive = (r) => r.state === 'working' || (Date.now() / 1000 - (r.last || 0)) < 7200;
+
   function visible(r) {
     if (S.agent && r.agent !== S.agent) return false;
     if (S.machine && r.machine !== S.machine) return false;
-    if (!S.showIdle && (r.state === 'idle' || r.state === 'stopped')) return false;
+    if ((S.tab === 'old') === isActive(r)) return false;
     if (S.q) {
       const hay = [r.title, r.name, r.cwd, r.lastUser, r.lastReply, r.machine, r.agent].join(' ').toLowerCase();
       if (!hay.includes(S.q)) return false;
@@ -78,7 +81,9 @@
     const keep = new Set(rows.map((r) => r.id));
     for (const [id, c] of S.cards) if (!keep.has(id)) { c.remove(); S.cards.delete(id); }
     rows.forEach((r, i) => { const c = card(r); if (grid.children[i] !== c) grid.insertBefore(c, grid.children[i] || null); });
-    $('#empty').hidden = st.sessions.length > 0;
+    $('#empty').hidden = rows.length > 0;
+    setText($('#nActive'), String(st.sessions.filter(isActive).length));
+    setText($('#nOld'), String(st.sessions.filter((r) => !isActive(r)).length));
     const n = (s) => st.sessions.filter((r) => r.state === s).length;
     $('#counts').innerHTML = '';
     for (const [label, v] of [['working', n('working')], ['waiting', n('waiting')], ['total', st.sessions.length], ['machines', st.machines.filter((m) => m.online).length]]) {
@@ -197,32 +202,145 @@
     tm.disabled = !m.tmux; tm.parentElement.classList.toggle('off', !m.tmux);
     if (!m.tmux) $('#nMode').querySelector('input[value=headless]').checked = true;
   }
-  $('#newBtn').addEventListener('click', () => {
-    const sel = $('#nMachine'); sel.length = 0;
-    for (const m of S.state.machines.filter((x) => x.online)) sel.add(new Option(m.name + (m.local ? ' (this machine)' : ''), m.name));
-    syncNewForm(); $('#nErr').textContent = '';
-    $('#newDlg').showModal();
-  });
+  function fillMachines() {
+    const sel = $('#nMachine'); const cur = sel.value; sel.length = 0;
+    for (const m of (S.state ? S.state.machines : []).filter((x) => x.online)) sel.add(new Option(m.name + (m.local ? ' (this machine)' : ''), m.name));
+    if (cur) sel.value = cur;
+    syncNewForm();
+  }
+  $('#newBtn').addEventListener('click', () => { showTab('new'); $('#nPrompt').focus(); });
   $('#nMachine').addEventListener('change', syncNewForm);
-  $('#nCancel').addEventListener('click', () => $('#newDlg').close());
+  const formChoice = () => ({
+    machine: $('#nMachine').value,
+    agent: $('#newForm').querySelector('input[name=agent]:checked').value,
+    sessionMode: $('#newForm').querySelector('input[name=mode]:checked').value,
+    cwd: $('#nCwd').value,
+  });
+  async function started(res) {
+    showTab('active');
+    await refresh();
+    if (res.id) openDrawer(res.id); else if (res.cid) { openDrawer(null); $('#dStatus').textContent = res.status; watchResult(res.cid); }
+  }
   $('#newForm').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const data = {
-      machine: $('#nMachine').value,
-      agent: $('#newForm').querySelector('input[name=agent]:checked').value,
-      mode: $('#newForm').querySelector('input[name=mode]:checked').value,
-      cwd: $('#nCwd').value, name: $('#nName').value, prompt: $('#nPrompt').value,
-    };
+    const c = formChoice();
+    const data = { machine: c.machine, agent: c.agent, mode: c.sessionMode, cwd: c.cwd, name: $('#nName').value, prompt: $('#nPrompt').value };
     $('#nErr').textContent = 'Starting...';
     try {
       const res = await api('/api/create', data);
-      $('#newDlg').close(); $('#nPrompt').value = ''; $('#nName').value = '';
+      $('#nErr').textContent = ''; $('#nPrompt').value = ''; $('#nName').value = '';
       try { localStorage.setItem('lanes.cwd', data.cwd); } catch (_) { /* private mode */ }
-      await refresh();
-      if (res.id) openDrawer(res.id); else if (res.cid) { openDrawer(null); $('#dStatus').textContent = res.status; watchResult(res.cid); }
+      await started(res);
     } catch (err) { $('#nErr').textContent = err.message; }
   });
   try { $('#nCwd').value = localStorage.getItem('lanes.cwd') || ''; } catch (_) { /* private mode */ }
+
+  // ---------- tabs ----------
+  function showTab(t) {
+    S.tab = t;
+    for (const b of document.querySelectorAll('#tabs .tab')) b.classList.toggle('on', b.dataset.tab === t);
+    $('#newTab').hidden = t !== 'new';
+    $('#filters').hidden = t === 'new';
+    $('#listMain').hidden = t === 'new';
+    if (t === 'new') { fillMachines(); loadIdeas(); } else renderList();
+    try { localStorage.setItem('lanes.tab', t); } catch (_) { /* private mode */ }
+  }
+  for (const b of document.querySelectorAll('#tabs .tab')) b.addEventListener('click', () => showTab(b.dataset.tab));
+
+  // ---------- ideas ----------
+  const when = (t) => { if (!t) return ''; const d = new Date(t * 1000); return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + ' ' + d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }); };
+  async function loadIdeas() {
+    try { S.ideas = (await api('/api/ideas')).ideas; renderIdeas(); } catch (_) { /* next tick */ }
+  }
+  function renderIdeas() {
+    const list = S.ideas.filter((x) => S.showArch || !x.archived);
+    setText($('#nNew'), String(S.ideas.filter((x) => !x.archived).length || ''));
+    const sig = JSON.stringify(list.map((x) => [x.id, x.archived, (x.sessions || []).length]));
+    const box = $('#ideas');
+    if (box.dataset.sig === sig) return;
+    box.dataset.sig = sig; box.innerHTML = '';
+    if (!list.length) box.append(el('p', 'muted', 'No ideas yet. Add one above; start it now or later.'));
+    for (const it of list) {
+      const c = el('article', 'idea' + (it.archived ? ' arch' : ''));
+      const meta = el('div', 'i-meta');
+      meta.append(el('span', null, when(it.ts)), el('span', 'i-src', it.source || 'added'));
+      c.append(meta, el('div', 'i-title', it.title || 'Untitled'));
+      const rest = it.text && it.text.startsWith(it.title || '\0') ? it.text.slice(it.title.length).trim() : it.text;
+      if (rest && rest !== it.title) { const t = el('div', 'i-text', rest); t.addEventListener('click', () => c.classList.toggle('open')); c.append(t); }
+      if ((it.files || []).length) {
+        const fl = el('div', 'i-files');
+        for (const f of it.files) {
+          const url = '/api/files/' + it.id + '/' + encodeURIComponent(f.name);
+          if (/^image\//.test(f.type)) { const im = el('img'); im.src = url; im.alt = f.name; fl.append(im); }
+          else if (/^audio\//.test(f.type)) { const au = el('audio'); au.controls = true; au.src = url; au.preload = 'none'; fl.append(au); }
+          else { const a = el('a', null, f.name); a.href = url; a.target = '_blank'; a.rel = 'noopener'; fl.append(a); }
+        }
+        c.append(fl);
+      }
+      const acts = el('div', 'i-acts');
+      const go = (mode) => async () => {
+        const ch = formChoice();
+        if (!ch.cwd.trim()) { showTab('new'); $('#nErr').textContent = 'Pick a folder in "Start a session" first; ideas start there.'; $('#nCwd').focus(); return; }
+        try { const res = await api('/api/ideas/start', { id: it.id, mode, ...ch }); await started(res); } catch (e) { alert(e.message); }
+      };
+      const b1 = el('button', 'btn primary', 'Start on it'); b1.type = 'button'; b1.addEventListener('click', go('build'));
+      const b2 = el('button', 'btn ghost', 'Brainstorm it'); b2.type = 'button'; b2.addEventListener('click', go('brainstorm'));
+      const b3 = el('button', 'btn ghost', it.archived ? 'Unarchive' : 'Archive'); b3.type = 'button';
+      b3.addEventListener('click', async () => { await api('/api/ideas/archive', { id: it.id, archived: !it.archived }); loadIdeas(); });
+      acts.append(b1, b2, b3);
+      for (const se of (it.sessions || [])) {
+        const chip = el('button', 'schip', (se.mode === 'brainstorm' ? 'brainstorm' : 'session') + ' · ' + se.agent + ' · ' + when(se.ts)); chip.type = 'button';
+        if (se.id) chip.addEventListener('click', () => { showTab('active'); openDrawer(se.id); });
+        acts.append(chip);
+      }
+      c.append(acts);
+      box.append(c);
+    }
+  }
+  $('#showArch').addEventListener('change', (e) => { S.showArch = e.target.checked; $('#ideas').dataset.sig = ''; renderIdeas(); });
+
+  function renderFiles() {
+    const box = $('#iFiles'); box.innerHTML = '';
+    S.files.forEach((f, i) => {
+      const chip = el('span', 'fchip', f.name + ' (' + Math.max(1, Math.round(f.size / 1024)) + ' KB)');
+      const x = el('button', null, '\u00d7'); x.type = 'button'; x.setAttribute('aria-label', 'Remove');
+      x.addEventListener('click', () => { S.files.splice(i, 1); renderFiles(); });
+      chip.append(x); box.append(chip);
+    });
+  }
+  const toB64 = (blob) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = rej; r.readAsDataURL(blob); });
+  async function addBlob(blob, name) { S.files.push({ name, type: blob.type, size: blob.size, data: await toB64(blob) }); renderFiles(); }
+  $('#iAttach').addEventListener('change', async (e) => { for (const f of e.target.files) await addBlob(f, f.name); e.target.value = ''; });
+
+  let rec = null; let recT = 0; let recTimer = null;
+  if (!(navigator.mediaDevices && window.MediaRecorder)) { $('#iRec').disabled = true; $('#iRec').title = 'Recording needs https or localhost'; }
+  $('#iRec').addEventListener('click', async () => {
+    if (rec) { rec.stop(); return; }
+    let stream;
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e) { $('#iErr').textContent = 'Microphone: ' + e.message; return; }
+    const chunks = [];
+    rec = new MediaRecorder(stream);
+    rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+    rec.onstop = async () => {
+      clearInterval(recTimer); stream.getTracks().forEach((t) => t.stop());
+      const type = rec.mimeType || 'audio/webm'; rec = null;
+      $('#iRec').classList.remove('rec'); $('#iRec').textContent = 'Record voice'; $('#iRecState').textContent = '';
+      const ext = /mp4/.test(type) ? 'm4a' : /ogg/.test(type) ? 'ogg' : 'webm';
+      await addBlob(new Blob(chunks, { type: type.split(';')[0] }), 'voice-' + new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-') + '.' + ext);
+    };
+    rec.start(); recT = Date.now();
+    $('#iRec').classList.add('rec'); $('#iRec').textContent = 'Stop recording';
+    recTimer = setInterval(() => { $('#iRecState').textContent = 'recording ' + Math.round((Date.now() - recT) / 1000) + ' s'; }, 500);
+  });
+  $('#ideaForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    $('#iErr').textContent = 'Saving...';
+    try {
+      await api('/api/ideas', { text: $('#iText').value, files: S.files });
+      $('#iText').value = ''; S.files = []; renderFiles(); $('#iErr').textContent = '';
+      loadIdeas();
+    } catch (err) { $('#iErr').textContent = err.message; }
+  });
 
   // ---------- connect ----------
   $('#connectBtn').addEventListener('click', async () => {
@@ -236,7 +354,6 @@
     b.addEventListener('click', () => { S.agent = b.dataset.agent; for (const x of document.querySelectorAll('#agentChips .chip')) x.classList.toggle('on', x === b); renderList(); });
   }
   $('#machineSel').addEventListener('change', (e) => { S.machine = e.target.value; renderList(); });
-  $('#showIdle').addEventListener('change', (e) => { S.showIdle = e.target.checked; renderList(); });
   $('#search').addEventListener('input', (e) => { S.q = e.target.value.trim().toLowerCase(); renderList(); });
 
   // ---------- loop ----------
@@ -248,7 +365,11 @@
     $('#app').hidden = false;
     await refresh();
     if (timer) return;
-    timer = setInterval(() => { if (!document.hidden) { refresh(); loadDetail(false); } }, 2500);
+    let ticks = 0;
+    timer = setInterval(() => { if (!document.hidden) { refresh(); loadDetail(false); if (S.tab === 'new' && ++ticks % 4 === 0) loadIdeas(); } }, 2500);
+    let t0 = 'active'; try { t0 = localStorage.getItem('lanes.tab') || 'active'; } catch (_) { /* private mode */ }
+    showTab(t0);
+    loadIdeas();
   }
   api('/api/me').then((me) => { if (me.needsPassword && !me.authed) showLogin(); else start(); }).catch(showLogin);
 })();

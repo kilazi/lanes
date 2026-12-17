@@ -25,7 +25,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 code, pre { font-family: var(--mono); }
 
 .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; letter-spacing: .02em; font-size: 17px; }
-.mark { width: 18px; height: 18px; border-radius: 5px; background: linear-gradient(90deg, var(--claude) 0 33%, var(--codex) 33% 66%, var(--gemini) 66%); }
+.mark { width: 22px; height: 22px; border-radius: 6px; display: block; }
+.tagline { font-weight: 500; font-size: 12.5px; color: var(--muted); letter-spacing: .01em; font-style: italic; }
 
 .btn { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 7px 12px; cursor: pointer; white-space: nowrap; }
 .btn:hover { border-color: var(--muted); }
@@ -113,3 +114,45 @@ dialog::backdrop { background: rgba(0,0,0,.35); }
   .grid { grid-template-columns: 1fr; }
   .filters input[type=search] { max-width: none; min-width: 0; width: 100%; }
 }
+
+.tabs { display: flex; gap: 4px; padding: 10px 20px 0; border-bottom: 1px solid var(--line); }
+.tab { border: 0; background: transparent; padding: 8px 14px; border-bottom: 2px solid transparent; cursor: pointer; color: var(--muted); font-weight: 600; }
+.tab.on { color: var(--ink); border-bottom-color: var(--accent); }
+.tab .n { font-weight: 500; color: var(--muted); font-size: 12px; margin-left: 2px; }
+.newtab { padding: 16px 20px 40px; max-width: 980px; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin-bottom: 14px; display: flex; flex-direction: column; gap: 10px; box-shadow: var(--shadow); }
+.panel h3, .ideas-head h3 { margin: 0; font-size: 14px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.formrow { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+.formrow.end { justify-content: flex-end; align-items: center; }
+.formrow > label:not(.btn) { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--muted); min-width: 140px; }
+.formrow .seg label { display: inline-flex; flex-direction: row; align-items: center; min-width: 0; width: auto; gap: 6px; color: var(--ink); font-size: 13.5px; }
+.formrow > label.grow { flex: 1; min-width: 200px; }
+.panel input, .panel select, .panel textarea { border: 1px solid var(--line); background: var(--bg); border-radius: 8px; padding: 8px 10px; color: var(--ink); width: 100%; }
+.panel textarea { resize: vertical; }
+.filebtn { display: inline-flex; align-items: center; }
+.btn.rec { background: var(--danger); border-color: var(--danger); color: #fff; }
+.files { display: flex; flex-wrap: wrap; gap: 6px; }
+.files:empty { display: none; }
+.fchip { font-size: 12px; border: 1px solid var(--line); border-radius: 999px; padding: 2px 4px 2px 10px; display: inline-flex; gap: 6px; align-items: center; background: var(--bg); }
+.fchip button { border: 0; background: transparent; cursor: pointer; color: var(--muted); font-size: 14px; }
+.ideas-head { display: flex; align-items: center; gap: 10px; margin: 18px 0 10px; }
+.ideas { display: flex; flex-direction: column; gap: 10px; }
+.idea { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
+.idea.arch { opacity: .6; }
+.i-meta { font-size: 12px; color: var(--muted); display: flex; gap: 8px; flex-wrap: wrap; }
+.i-src { background: var(--bg); border: 1px solid var(--line); border-radius: 999px; padding: 0 8px; }
+.i-title { font-weight: 650; font-size: 15px; }
+.i-text { white-space: pre-wrap; word-break: break-word; color: var(--ink); font-size: 13.5px; max-height: 7.5em; overflow: hidden; cursor: pointer; }
+.idea.open .i-text { max-height: none; }
+.i-files { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.i-files img { max-height: 110px; max-width: 100%; border-radius: 8px; border: 1px solid var(--line); }
+.i-files audio { max-width: 100%; height: 34px; }
+.i-files a { font-size: 12.5px; color: var(--accent); }
+.i-acts { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 4px; }
+.schip { font-size: 12px; border-radius: 999px; padding: 2px 10px; border: 1px solid var(--line); background: var(--bg); cursor: pointer; }
+@media (max-width: 640px) {
+  .tabs, .newtab { padding-left: 16px; padding-right: 16px; }
+  .tagline { display: none; }
+  .formrow > label:not(.btn) { min-width: 0; width: 100%; }
+}
+.panel input[type=radio], .panel input[type=checkbox] { width: auto; padding: 0; margin: 0; }

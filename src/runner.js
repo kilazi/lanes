@@ -14,6 +14,7 @@ const discover = require('./discover');
 const KEYS = new Set(['Enter', 'Escape', 'Tab', 'BTab', 'Up', 'Down', 'Left', 'Right', 'Space', 'C-c', 'y', 'n', '1', '2', '3', '4', '5']);
 const SID = /^[A-Za-z0-9._:-]{1,128}$/;
 const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
+const DIALOG = /[❯›>] *1\. *(Yes|Trust)|\(y\/n\)|Yes, proceed|Press enter to continue|trust (the files|this folder)|enter to confirm|enter continue/i;
 const norm = (s) => String(s).replace(/\s+/g, '');
 
 class Runner {
@@ -193,7 +194,7 @@ class Runner {
     const cap = () => run('tmux', ['capture-pane', '-p', '-t', pane]);
     const before = cap();
     if (!before) return { status: 'failed', detail: 'pane not found' };
-    if (/Do you want to|\(y\/n\)|Yes, proceed|Press enter to continue/i.test(before.split('\n').slice(-15).join('\n'))) {
+    if (DIALOG.test(before.split('\n').slice(-15).join('\n'))) {
       return { status: 'dialog', detail: 'the session is showing a question; answer it with the keys first' };
     }
     // Paste as one block (bracketed paste keeps multi-line text in the input box), then submit.
@@ -213,7 +214,11 @@ class Runner {
     for (let i = 0; i < 12; i++) {
       await sleep(500);
       const scr = cap();
-      if (!scr) return { status: 'failed', detail: 'pane closed' };
+      if (!scr) continue; // a busy host can miss one capture; the pane is checked again
+      if (DIALOG.test(scr.split('\n').slice(-15).join('\n'))) {
+        this.scanned = 0;
+        return { status: 'dialog', detail: 'the session asked a question first; answer it with the keys, then send the message again' };
+      }
       if (!wasInBox || !boxOf(scr).includes(probe) || /esc to interrupt/i.test(scr)) {
         this.scanned = 0;
         return { status: busyCodex ? 'queued' : 'delivered' };

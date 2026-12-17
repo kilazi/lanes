@@ -6,11 +6,12 @@ const http = require('http');
 const crypto = require('crypto');
 const { lanesHome, readJSON, writeJSON } = require('./util');
 const { Runner } = require('./runner');
+const { Ideas } = require('./ideas');
 const config = require('./config');
 const pkg = require('../package.json');
 
 const WEB = path.join(__dirname, '..', 'web');
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.webp': 'image/webp', '.gif': 'image/gif', '.webm': 'audio/webm', '.ogg': 'audio/ogg', '.m4a': 'audio/mp4', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.pdf': 'application/pdf', '.txt': 'text/plain; charset=utf-8', '.md': 'text/plain; charset=utf-8' };
 const LOOPBACK = new Set(['127.0.0.1', '::1', 'localhost']);
 
 function secretFile(name) {
@@ -29,6 +30,7 @@ function create(opts = {}) {
   if (!loopbackOnly && !password) throw new Error('Refusing to listen on ' + host + ' without a password. Set LANES_PASSWORD or bind to 127.0.0.1.');
 
   const runner = opts.runner || new Runner(cfg);
+  const ideas = new Ideas(cfg);
   const cookieKey = secretFile('cookie-key');
   const agentToken = secretFile('agent-token');
   const remotes = new Map();   // machine -> {updated, sessions, agents, tmux, pending:[], results:{}}
@@ -41,9 +43,9 @@ function create(opts = {}) {
     res.writeHead(code, { 'Content-Type': type, 'Content-Length': b.length, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Frame-Options': 'DENY', ...extra });
     res.end(b);
   };
-  const body = (req) => new Promise((resolve, reject) => {
+  const body = (req, limit = 5e6) => new Promise((resolve, reject) => {
     let n = 0; const parts = [];
-    req.on('data', (d) => { n += d.length; if (n > 5e6) { reject(new Error('too large')); req.destroy(); } else parts.push(d); });
+    req.on('data', (d) => { n += d.length; if (n > limit) { reject(new Error('too large')); req.destroy(); } else parts.push(d); });
     req.on('end', () => { try { resolve(parts.length ? JSON.parse(Buffer.concat(parts).toString('utf8')) : {}); } catch (e) { reject(e); } });
     req.on('error', reject);
   });
@@ -117,7 +119,7 @@ function create(opts = {}) {
 
       if (req.method === 'GET' && !p.startsWith('/api/')) {
         const f = p === '/' ? 'index.html' : p.slice(1);
-        if (!/^[A-Za-z0-9_.-]+$/.test(f)) return send(res, 404, 'not found', 'text/plain');
+        if (!/^(icons\/)?[A-Za-z0-9_-][A-Za-z0-9_.-]*$/.test(f)) return send(res, 404, 'not found', 'text/plain');
         const full = path.join(WEB, f);
         if (!fs.existsSync(full)) return send(res, 404, 'not found', 'text/plain');
         return send(res, 200, fs.readFileSync(full), TYPES[path.extname(f)] || 'application/octet-stream', { 'Content-Security-Policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'" });
@@ -147,6 +149,14 @@ function create(opts = {}) {
           const row = allSessions(true).find((r) => r.id === id);
           return row ? send(res, 200, row) : send(res, 404, { error: 'not found' });
         }
+        if (p === '/api/ideas') return send(res, 200, { ideas: ideas.list() });
+        if (p.startsWith('/api/files/')) {
+          const [id, name] = p.slice(11).split('/').map(decodeURIComponent);
+          const fp = ideas.filePath(id || '', name || '');
+          if (!fp) return send(res, 404, { error: 'not found' });
+          const type = TYPES[path.extname(fp).toLowerCase()] || 'application/octet-stream';
+          return send(res, 200, fs.readFileSync(fp), type, { 'Content-Disposition': (type.startsWith('image/') || type.startsWith('audio/') ? 'inline' : 'attachment') + '; filename="' + name.replace(/"/g, '') + '"', 'Content-Security-Policy': "default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'; sandbox" });
+        }
         if (p === '/api/result') return send(res, 200, results.get(url.searchParams.get('cid')) || { status: 'unknown' });
         if (p === '/api/connect-info') {
           return send(res, 200, { token: agentToken, command: 'lanes connect --hub ' + (req.headers['x-forwarded-proto'] || 'http') + '://' + req.headers.host + ' --token ' + agentToken + ' --name <this-machine>' });
@@ -157,7 +167,17 @@ function create(opts = {}) {
       if (req.method === 'POST') {
         // Custom header: a cross-site form cannot set it, so drive-by pages cannot act.
         if (req.headers['x-lanes'] !== '1') return send(res, 403, { error: 'missing x-lanes header' });
-        const d = await body(req);
+        const d = await body(req, p === '/api/ideas' ? 36e6 : 5e6);
+        if (p === '/api/ideas') return send(res, 200, ideas.add(d));
+        if (p === '/api/ideas/archive') return send(res, 200, ideas.update(String(d.id || ''), { archived: !!d.archived }) || { error: 'not found' });
+        if (p === '/api/ideas/start') {
+          const idea = ideas.get(String(d.id || ''));
+          if (!idea) return send(res, 404, { error: 'idea not found' });
+          const mode = d.mode === 'brainstorm' ? 'brainstorm' : 'build';
+          const out = await dispatch({ op: 'create', machine: d.machine, agent: d.agent || 'claude', mode: d.sessionMode, cwd: d.cwd, name: (mode === 'brainstorm' ? 'brainstorm ' : '') + (idea.title || '').slice(0, 20), prompt: ideas.prompt(idea, mode) });
+          ideas.update(idea.id, { sessions: (idea.sessions || []).concat([{ id: out.id || null, cid: out.cid || null, mode, agent: d.agent || 'claude', ts: Date.now() / 1000 }]) });
+          return send(res, 200, out);
+        }
         const ops = { '/api/create': 'create', '/api/input': 'input', '/api/keys': 'keys', '/api/stop': 'stop', '/api/close': 'close' };
         if (ops[p]) return send(res, 200, await dispatch({ ...d, op: ops[p] }));
         return send(res, 404, { error: 'not found' });

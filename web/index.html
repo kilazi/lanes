@@ -5,13 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Lanes</title>
-<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/lanes.svg" type="image/svg+xml">
+<link rel="icon" href="icons/lanes-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="icons/lanes-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="description" content="Lanes: one page to rule them all. Every Claude Code, Codex and Gemini CLI session on one page.">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <div id="login" class="login" hidden>
   <form id="loginForm" class="login-box">
-    <div class="brand"><span class="mark"></span>lanes</div>
+    <div class="brand"><img class="mark" src="icons/lanes.svg" alt=""><span>lanes</span><span class="tagline">one page to rule them all</span></div>
     <input id="pw" type="password" placeholder="Password" autocomplete="current-password" autofocus>
     <button class="btn primary" type="submit">Sign in</button>
     <p id="loginErr" class="err"></p>
@@ -20,14 +24,20 @@
 
 <div id="app" hidden>
   <header class="top">
-    <div class="brand"><span class="mark"></span>lanes</div>
+    <div class="brand"><img class="mark" src="icons/lanes.svg" alt=""><span>lanes</span><span class="tagline">one page to rule them all</span></div>
     <div class="counts" id="counts"></div>
     <div class="grow"></div>
     <button class="btn ghost" id="connectBtn" type="button">Connect a machine</button>
     <button class="btn primary" id="newBtn" type="button">New session</button>
   </header>
 
-  <nav class="filters">
+  <nav class="tabs" id="tabs" role="tablist">
+    <button class="tab on" data-tab="active" role="tab">Active <span class="n" id="nActive"></span></button>
+    <button class="tab" data-tab="new" role="tab">New <span class="n" id="nNew"></span></button>
+    <button class="tab" data-tab="old" role="tab">Old <span class="n" id="nOld"></span></button>
+  </nav>
+
+  <nav class="filters" id="filters">
     <div class="chips" id="agentChips">
       <button class="chip on" data-agent="">All</button>
       <button class="chip" data-agent="claude">Claude</button>
@@ -35,11 +45,51 @@
       <button class="chip" data-agent="gemini">Gemini</button>
     </div>
     <select id="machineSel" aria-label="Machine"><option value="">All machines</option></select>
-    <label class="toggle"><input type="checkbox" id="showIdle" checked> idle</label>
     <input id="search" type="search" placeholder="Search sessions">
   </nav>
 
-  <main>
+  <section id="newTab" class="newtab" hidden>
+    <form id="newForm" class="panel">
+      <h3>Start a session</h3>
+      <div class="formrow">
+        <label>Machine <select id="nMachine"></select></label>
+        <label class="grow">Folder <input id="nCwd" placeholder="~/code/my-project" required></label>
+        <label>Name <input id="nName" placeholder="optional"></label>
+      </div>
+      <div class="formrow">
+        <div class="seg" id="nAgent">
+          <label><input type="radio" name="agent" value="claude" checked> Claude Code</label>
+          <label><input type="radio" name="agent" value="codex"> Codex</label>
+          <label><input type="radio" name="agent" value="gemini"> Gemini CLI</label>
+        </div>
+        <div class="seg" id="nMode">
+          <label title="The real interactive terminal app, inside tmux"><input type="radio" name="mode" value="tmux" checked> Terminal (tmux)</label>
+          <label title="Runs each message as a background turn; works on every OS"><input type="radio" name="mode" value="headless"> Background</label>
+        </div>
+      </div>
+      <textarea id="nPrompt" rows="3" placeholder="First message: what should it do?"></textarea>
+      <div class="formrow end"><span class="err" id="nErr"></span><button class="btn primary" type="submit">Start</button></div>
+    </form>
+
+    <form id="ideaForm" class="panel">
+      <h3>Add an idea</h3>
+      <textarea id="iText" rows="3" placeholder="Write it down. Start it now or later, or brainstorm it first."></textarea>
+      <div class="files" id="iFiles"></div>
+      <div class="formrow">
+        <button class="btn ghost" type="button" id="iRec">Record voice</button>
+        <label class="btn ghost filebtn">Attach files<input type="file" id="iAttach" multiple hidden></label>
+        <span class="muted" id="iRecState"></span>
+        <span class="grow"></span>
+        <span class="err" id="iErr"></span>
+        <button class="btn primary" type="submit">Add idea</button>
+      </div>
+    </form>
+
+    <div class="ideas-head"><h3>Ideas</h3><span class="muted" id="ideaHint"></span><span class="grow"></span><label class="toggle"><input type="checkbox" id="showArch"> archived</label></div>
+    <div id="ideas" class="ideas"></div>
+  </section>
+
+  <main id="listMain">
     <div id="empty" class="empty" hidden>
       <h2>No sessions yet</h2>
       <p>Start Claude Code, Codex or Gemini CLI in a terminal, or press <b>New session</b>. Sessions from the last hours show up here on their own.</p>
@@ -71,29 +121,7 @@
   </form>
 </aside>
 
-<dialog id="newDlg">
-  <form id="newForm" method="dialog" class="dlg">
-    <h3>New session</h3>
-    <label>Machine <select id="nMachine"></select></label>
-    <div class="seg" id="nAgent">
-      <label><input type="radio" name="agent" value="claude" checked> Claude Code</label>
-      <label><input type="radio" name="agent" value="codex"> Codex</label>
-      <label><input type="radio" name="agent" value="gemini"> Gemini CLI</label>
-    </div>
-    <div class="seg" id="nMode">
-      <label title="The real interactive terminal app, inside tmux"><input type="radio" name="mode" value="tmux" checked> Terminal (tmux)</label>
-      <label title="Runs each message as a background turn; works on every OS"><input type="radio" name="mode" value="headless"> Background</label>
-    </div>
-    <label>Folder <input id="nCwd" placeholder="~/code/my-project" required></label>
-    <label>Name <input id="nName" placeholder="optional"></label>
-    <label>First message <textarea id="nPrompt" rows="4" placeholder="What should it do?"></textarea></label>
-    <p class="err" id="nErr"></p>
-    <div class="dlg-row">
-      <button class="btn ghost" value="cancel" formnovalidate type="button" id="nCancel">Cancel</button>
-      <button class="btn primary" type="submit">Start</button>
-    </div>
-  </form>
-</dialog>
+
 
 <dialog id="connDlg">
   <div class="dlg">
