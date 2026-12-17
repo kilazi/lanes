@@ -15,7 +15,7 @@ Lanes started as a private dashboard. Improvements made there come here as **new
    npm test
    ```
 
-   `leak-words.txt` is your private list (names, hostnames, passwords, client names), one per line. It stays outside the repo. CI runs the same gate with the list from the `LEAK_WORDS` repository secret, on every push and pull request.
+   `leak-words.txt` is your private list (names, hostnames, passwords, client names), one per line. It stays outside the repo. The CI workflow in `ci/` runs the same gate with the list from the `LEAK_WORDS` repository secret on every push and pull request, once it is enabled.
 
 ## Checklist for one port
 

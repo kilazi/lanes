@@ -1,10 +1,18 @@
-# Lanes
+<p align="center"><img src="docs/img/ring.gif" width="560" alt="A gold ring with a glowing inscription: one page to rule them all"></p>
 
-One page for all your coding-agent sessions. Lanes finds every **Claude Code**, **Codex CLI** and **Gemini CLI** session on your machines, shows what each one is doing, and lets you start new ones, answer their questions, send them messages and stop them, from a browser or a desktop app.
+<h1 align="center">Lanes: one page to rule them all</h1>
+
+<p align="center"><i>One page to rule them all, one page to find them,<br>one page to bring them all, and in the terminal bind them.</i></p>
+
+Every **Claude Code**, **Codex** and **Gemini CLI** session on your machines, on one page. Watch them work, answer their questions, start new ones, from a browser or a desktop app. **AOE and agents welcome.**
+
+[Website](https://kilazi.github.io/lanes/) · [Download](https://github.com/kilazi/lanes/releases/latest) · MIT
 
 ![Lanes](docs/screenshot.png)
 
 - **Sees everything.** Sessions running in tmux (live screen), plus any session that wrote a transcript in the last hours, whatever terminal it ran in.
+- **Active, New, Old.** Active is what is running or was touched in the last two hours; Old is the rest; New is where you start sessions and keep ideas.
+- **Ideas inbox.** Add an idea by text, voice recording or file, then press **Start on it** or **Brainstorm it** to turn it into a session.
 - **Operates everything.** Start a session (pick the agent, the folder, the first message), type into it, press its keys (Enter, Esc, 1/2/3, y/n, Ctrl+C) to answer approval prompts, interrupt it, end it.
 - **Continues old sessions.** A session you only see in its transcript can be continued in the background with the agent's own resume flag.
 - **Works on macOS, Linux and Windows.** With tmux you get the real interactive terminal app; without it (Windows) sessions run as background turns.
@@ -61,6 +69,7 @@ The exact command, with the token, is under **Connect a machine** on the page. E
   "machine": "laptop",
   "lookbackHours": 12,
   "redact": true,
+  "ideaSources": ["~/notes/ideas.json"],
   "agents": {
     "claude": { "bin": "claude", "interactiveArgs": [], "headlessArgs": ["--permission-mode", "acceptEdits"] },
     "codex":  { "bin": "codex",  "interactiveArgs": [], "headlessArgs": ["--skip-git-repo-check"] },
@@ -69,7 +78,7 @@ The exact command, with the token, is under **Connect a machine** on the page. E
 }
 ```
 
-`redact` hides obvious secrets (API keys, bearer tokens, `password=...`) in text shown on the page. Background sessions follow each agent's own approval settings; add flags in `headlessArgs` if you want them to edit files without asking.
+`ideaSources` lists extra JSON files (arrays of `{ "title", "text", "ts", "source" }`) shown in the ideas list next to the ones you add on the page. `redact` hides obvious secrets (API keys, bearer tokens, `password=...`) in text shown on the page. Background sessions follow each agent's own approval settings; add flags in `headlessArgs` if you want them to edit files without asking.
 
 ## Security notes
 
@@ -86,7 +95,7 @@ npm i && npm run desktop   # run the desktop app from source
 npm run dist          # build installers for this OS into dist/
 ```
 
-Releases are built by GitHub Actions on macOS, Windows and Linux when a `v*` tag is pushed. See [PORTING.md](PORTING.md) for how changes from a private fork get here.
+Installers are built with electron-builder (`npm run dist` on each OS). Ready-made GitHub Actions workflows for CI and tagged releases are in `ci/`; copy them to `.github/workflows/` to turn them on. See [PORTING.md](PORTING.md) for how changes from a private fork get here.
 
 ## License
 
