@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Lanes</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="login" class="login" hidden>
+  <form id="loginForm" class="login-box">
+    <div class="brand"><span class="mark"></span>lanes</div>
+    <input id="pw" type="password" placeholder="Password" autocomplete="current-password" autofocus>
+    <button class="btn primary" type="submit">Sign in</button>
+    <p id="loginErr" class="err"></p>
+  </form>
+</div>
+
+<div id="app" hidden>
+  <header class="top">
+    <div class="brand"><span class="mark"></span>lanes</div>
+    <div class="counts" id="counts"></div>
+    <div class="grow"></div>
+    <button class="btn ghost" id="connectBtn" type="button">Connect a machine</button>
+    <button class="btn primary" id="newBtn" type="button">New session</button>
+  </header>
+
+  <nav class="filters">
+    <div class="chips" id="agentChips">
+      <button class="chip on" data-agent="">All</button>
+      <button class="chip" data-agent="claude">Claude</button>
+      <button class="chip" data-agent="codex">Codex</button>
+      <button class="chip" data-agent="gemini">Gemini</button>
+    </div>
+    <select id="machineSel" aria-label="Machine"><option value="">All machines</option></select>
+    <label class="toggle"><input type="checkbox" id="showIdle" checked> idle</label>
+    <input id="search" type="search" placeholder="Search sessions">
+  </nav>
+
+  <main>
+    <div id="empty" class="empty" hidden>
+      <h2>No sessions yet</h2>
+      <p>Start Claude Code, Codex or Gemini CLI in a terminal, or press <b>New session</b>. Sessions from the last hours show up here on their own.</p>
+    </div>
+    <div id="grid" class="grid"></div>
+  </main>
+</div>
+
+<aside id="drawer" class="drawer" hidden>
+  <div class="drawer-head">
+    <div>
+      <div class="d-title" id="dTitle"></div>
+      <div class="d-meta" id="dMeta"></div>
+    </div>
+    <div class="grow"></div>
+    <button class="btn ghost" id="dStop" type="button" title="Interrupt the current step">Stop</button>
+    <button class="btn ghost danger" id="dClose" type="button" title="End the session">End</button>
+    <button class="btn icon" id="dHide" type="button" aria-label="Close panel">&times;</button>
+  </div>
+  <div class="d-note" id="dNote"></div>
+  <div class="d-body" id="dBody"></div>
+  <div class="keys" id="dKeys"></div>
+  <form class="composer" id="composer">
+    <textarea id="msg" rows="3" placeholder="Message this session (Ctrl/Cmd + Enter to send)"></textarea>
+    <div class="composer-row">
+      <span class="status" id="dStatus"></span>
+      <button class="btn primary" type="submit">Send</button>
+    </div>
+  </form>
+</aside>
+
+<dialog id="newDlg">
+  <form id="newForm" method="dialog" class="dlg">
+    <h3>New session</h3>
+    <label>Machine <select id="nMachine"></select></label>
+    <div class="seg" id="nAgent">
+      <label><input type="radio" name="agent" value="claude" checked> Claude Code</label>
+      <label><input type="radio" name="agent" value="codex"> Codex</label>
+      <label><input type="radio" name="agent" value="gemini"> Gemini CLI</label>
+    </div>
+    <div class="seg" id="nMode">
+      <label title="The real interactive terminal app, inside tmux"><input type="radio" name="mode" value="tmux" checked> Terminal (tmux)</label>
+      <label title="Runs each message as a background turn; works on every OS"><input type="radio" name="mode" value="headless"> Background</label>
+    </div>
+    <label>Folder <input id="nCwd" placeholder="~/code/my-project" required></label>
+    <label>Name <input id="nName" placeholder="optional"></label>
+    <label>First message <textarea id="nPrompt" rows="4" placeholder="What should it do?"></textarea></label>
+    <p class="err" id="nErr"></p>
+    <div class="dlg-row">
+      <button class="btn ghost" value="cancel" formnovalidate type="button" id="nCancel">Cancel</button>
+      <button class="btn primary" type="submit">Start</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="connDlg">
+  <div class="dlg">
+    <h3>Connect another machine</h3>
+    <p>Run this on the other machine (Node 18+). Its sessions appear here and you can operate them from this page.</p>
+    <pre id="connCmd" class="code"></pre>
+    <p class="muted">Install once with <code>npm i -g github:kilazi/lanes</code>. The hub must be reachable from that machine (same network, VPN, or a tunnel).</p>
+    <div class="dlg-row"><button class="btn primary" type="button" id="connClose">Done</button></div>
+  </div>
+</dialog>
+
+<script src="app.js"></script>
+</body>
+</html>
