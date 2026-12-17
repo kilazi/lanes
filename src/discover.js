@@ -216,8 +216,9 @@ function agentOfPane(pid, cmd, table) {
 
 function paneState(screen) {
   const tail = screen.split('\n').slice(-25).join('\n');
-  if (/esc to interrupt|esc to cancel|Working \(|Thinking…|\bthinking\b.*\(\d+s/i.test(tail)) return 'working';
-  if (/Do you want to|\(y\/n\)|\[y\/N\]|Allow .{0,80}\?|approve this|Yes, proceed|Press enter to continue|trust (the files|this folder)|Waiting for (your )?(approval|confirmation)/i.test(tail)) return 'waiting';
+  // Questions first: dialogs also print "esc to cancel".
+  if (/Do you want to|\(y\/n\)|\[y\/N\]|Allow .{0,80}\?|approve this|Yes, proceed|Press enter to continue|trust (the files|this folder)|enter to confirm|Waiting for (your )?(approval|confirmation)/i.test(tail)) return 'waiting';
+  if (/esc to interrupt|Working \(|Thinking…|\bthinking\b.*\(\d+s/i.test(tail)) return 'working';
   return 'idle';
 }
 
