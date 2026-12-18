@@ -193,7 +193,7 @@
 
   // ---------- new session ----------
   function syncNewForm() {
-    const m = (S.state.machines || []).find((x) => x.name === $('#nMachine').value) || {};
+    const m = ((S.state && S.state.machines) || []).find((x) => x.name === $('#nMachine').value) || {};
     for (const lab of $('#nAgent').querySelectorAll('label')) {
       const inp = lab.querySelector('input'); const ok = !m.agents || m.agents[inp.value] !== false;
       lab.classList.toggle('off', !ok); lab.title = ok ? '' : 'Not installed on ' + m.name;
