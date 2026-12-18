@@ -17,6 +17,9 @@ process.env.USERPROFILE = home;
 process.env.LANES_HOME = path.join(home, '.lanes');
 process.env.LANES_MACHINE = 'testbox';
 process.env.LANES_NO_TMUX = '1';
+// Never read the real sessions of the machine running the tests.
+delete process.env.CLAUDE_CONFIG_DIR;
+delete process.env.CODEX_HOME;
 process.env.PATH = bin + path.delimiter + process.env.PATH;
 
 // Fake agent CLIs.
@@ -50,6 +53,17 @@ const gm = path.join(home, '.gemini', 'tmp', 'abc123', 'chats');
 fs.mkdirSync(gm, { recursive: true });
 fs.writeFileSync(path.join(home, '.gemini', 'tmp', 'abc123', '.project_root'), work);
 fs.writeFileSync(path.join(gm, 'session-2026-12-17.json'), JSON.stringify({ sessionId: 'cccccccc-1111', startTime: now, lastUpdated: now, messages: [{ type: 'user', content: 'explain the repo' }, { type: 'gemini', content: 'It is a dashboard.' }] }));
+// Newer Gemini CLI: JSON lines, message records updated in place, $set metadata.
+const gm2 = path.join(home, '.gemini', 'tmp', 'def456', 'chats');
+fs.mkdirSync(gm2, { recursive: true });
+fs.writeFileSync(path.join(home, '.gemini', 'tmp', 'def456', '.project_root'), work + '-two');
+fs.writeFileSync(path.join(gm2, 'session-2026-12-18T10-00-dddddddd.jsonl'), [
+  { sessionId: 'dddddddd-2222', projectHash: 'def456', startTime: now, lastUpdated: now, kind: 'main' },
+  { id: 'm1', timestamp: now, type: 'user', content: [{ text: 'list the todos' }] },
+  { id: 'm2', timestamp: now, type: 'gemini', content: 'Draft' },
+  { id: 'm2', timestamp: now, type: 'gemini', content: 'There are 3 todos.', tokens: { total: 900 } },
+  { $set: { lastUpdated: now } },
+].map((x) => JSON.stringify(x)).join('\n') + '\n');
 
 const { create } = require('../src/server');
 let app; let base;
@@ -84,8 +98,12 @@ test('finds Claude, Codex and Gemini sessions from transcripts', async () => {
   assert.match(by.claude.lastReply, /\[redacted\]/, 'secrets are hidden');
   assert.equal(by.codex.tokens, 4242);
   assert.equal(by.codex.lastReply, 'Added 4 tests.');
-  assert.equal(by.gemini.lastReply, 'It is a dashboard.');
-  assert.equal(by.gemini.cwd, work);
+  const gem = r.json.sessions.filter((s) => s.agent === 'gemini');
+  const g1 = gem.find((s) => s.cwd === work); const g2 = gem.find((s) => s.cwd === work + '-two');
+  assert.equal(g1.lastReply, 'It is a dashboard.');
+  assert.ok(g2, 'reads the JSON-lines chat format');
+  assert.equal(g2.lastReply, 'There are 3 todos.');
+  assert.equal(g2.tokens, 900);
   assert.deepEqual(r.json.machines[0].agents, { claude: true, codex: true, gemini: true });
 });
 

@@ -134,15 +134,34 @@ function geminiRoot(cfg) {
 
 function geminiFiles(cfg, since) {
   const out = [];
-  for (const r of geminiRoot(cfg)) walk(r, (p, n) => /chats[\\/]/.test(p) && n.endsWith('.json') && mtime(p) >= since, 3, out);
+  for (const r of geminiRoot(cfg)) walk(r, (p, n) => /chats[\\/]/.test(p) && /^session-.*\.jsonl?$/.test(n) && mtime(p) >= since, 3, out);
   return out;
+}
+
+// Gemini CLI 0.7x writes chats as JSON lines: a metadata record, message records ({id, type, content})
+// that may repeat when a message is updated, and {$set: {...}} metadata updates.
+function geminiRecords(file) {
+  let text;
+  try { text = fs.readFileSync(file, 'utf8'); } catch (_) { return null; }
+  const meta = {}; const msgs = new Map();
+  for (const r of jsonLines(text.split('\n'))) {
+    if (!r || typeof r !== 'object') continue;
+    if (r.$set && typeof r.$set === 'object') {
+      if (Array.isArray(r.$set.messages)) { msgs.clear(); for (const m of r.$set.messages) if (m && m.id) msgs.set(m.id, m); }
+      const { messages, ...rest } = r.$set; Object.assign(meta, rest);
+    } else if (r.id && typeof r.type === 'string') msgs.set(r.id, r);
+    else if (r.sessionId) Object.assign(meta, r);
+  }
+  return { ...meta, messages: [...msgs.values()] };
 }
 
 function parseGemini(file) {
   const s = blank('gemini', file);
   let d;
-  try { d = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (_) { return s; }
-  s.sessionId = d.sessionId || path.basename(file, '.json');
+  if (file.endsWith('.jsonl')) d = geminiRecords(file);
+  else { try { d = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (_) { return s; } }
+  if (!d) return s;
+  s.sessionId = d.sessionId || path.basename(file).replace(/\.jsonl?$/, '');
   s.started = ts(d.startTime);
   s.last = ts(d.lastUpdated) || s.last;
   const projDir = path.dirname(path.dirname(file));
